@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>영상 다운로더</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-border: #30363d;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --accent: #58a6ff;
+    --accent-hover: #79b8ff;
+    --error: #f85149;
+    --success: #3fb950;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 20% -10%, #1f2937 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Pretendard", "Noto Sans KR", sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 48px 16px;
+  }
+  .wrap {
+    width: 100%;
+    max-width: 560px;
+  }
+  h1 {
+    font-size: 22px;
+    margin: 0 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sub {
+    color: var(--text-dim);
+    font-size: 14px;
+    margin: 0 0 28px;
+    line-height: 1.6;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    font-size: 13px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: 0 0 14px;
+    font-weight: 600;
+  }
+  label {
+    display: block;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin: 12px 0 6px;
+  }
+  label:first-of-type { margin-top: 0; }
+  input[type="text"], input[type="password"], input[type="url"] {
+    width: 100%;
+    padding: 11px 13px;
+    border-radius: 9px;
+    border: 1px solid var(--panel-border);
+    background: #0d1117;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  input:focus { border-color: var(--accent); }
+  .settings-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .settings-toggle .arrow {
+    transition: transform .2s;
+    color: var(--text-dim);
+  }
+  .settings-toggle.open .arrow { transform: rotate(180deg); }
+  .settings-body {
+    display: none;
+    margin-top: 4px;
+  }
+  .settings-body.open { display: block; }
+  .main-row {
+    display: flex;
+    gap: 8px;
+  }
+  .main-row input { flex: 1; }
+  button {
+    background: var(--accent);
+    color: #0d1117;
+    border: none;
+    border-radius: 9px;
+    padding: 0 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s;
+    white-space: nowrap;
+  }
+  button:hover { background: var(--accent-hover); }
+  button:disabled {
+    background: #30363d;
+    color: var(--text-dim);
+    cursor: not-allowed;
+  }
+  .result {
+    margin-top: 18px;
+    display: none;
+  }
+  .result.show { display: block; }
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--panel-border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .msg {
+    font-size: 14px;
+    line-height: 1.6;
+    padding: 12px 14px;
+    border-radius: 9px;
+    background: #0d1117;
+    border: 1px solid var(--panel-border);
+  }
+  .msg.error { border-color: var(--error); color: #ffb4af; }
+  .msg.success { border-color: var(--success); }
+  .file-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #0d1117;
+    border: 1px solid var(--panel-border);
+    border-radius: 9px;
+    margin-top: 8px;
+  }
+  .file-row .name {
+    font-size: 13px;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .file-row a {
+    background: var(--accent);
+    color: #0d1117;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 7px;
+    white-space: nowrap;
+  }
+  .file-row a:hover { background: var(--accent-hover); }
+  .notice {
+    font-size: 12.5px;
+    color: var(--text-dim);
+    line-height: 1.6;
+    margin-top: 4px;
+  }
+  .notice a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎬 영상 다운로더</h1>
+  <p class="sub">
+    Instagram·YouTube 등 링크를 붙여넣어 다운로드하세요.<br>
+    이 페이지는 서버 없이 동작하며, <b>본인이 지정한 cobalt 호환 API 서버</b>로 직접 요청을 보냅니다.
+  </p>
+
+  <div class="card">
+    <div class="settings-toggle" id="settingsToggle">
+      <h2 style="margin:0">⚙️ API 서버 설정</h2>
+      <span class="arrow">▾</span>
+    </div>
+    <div class="settings-body" id="settingsBody">
+      <label for="serverUrl">API 서버 주소 (필수)</label>
+      <input type="url" id="serverUrl" placeholder="예: https://내가-운영하는-cobalt-인스턴스.example.com">
+
+      <label for="serverToken">인증 토큰 (선택, Bearer)</label>
+      <input type="password" id="serverToken" placeholder="필요한 경우에만 입력">
+
+      <p class="notice">
+        공식 <code>api.cobalt.tools</code>는 최근 정책상 캡차 인증 토큰이 필요해 외부 페이지에서 바로 쓰기 어렵습니다.
+        본인이 직접 운영 중인 cobalt 인스턴스(<a href="https://github.com/imputnet/cobalt/blob/main/docs/run-an-instance.md" target="_blank" rel="noopener">설치 가이드</a>) 또는 접근 권한이 있는 인스턴스 주소를 입력하세요.
+        입력한 값은 이 브라우저의 localStorage에만 저장됩니다.
+      </p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>다운로드할 링크</h2>
+    <div class="main-row">
+      <input type="text" id="videoUrl" placeholder="https://www.youtube.com/watch?v=... 또는 Instagram 링크">
+      <button id="downloadBtn">다운로드</button>
+    </div>
+
+    <div class="result" id="result">
+      <div class="msg" id="msgBox"></div>
+      <div id="fileList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const el = (id) => document.getElementById(id);
+
+  const serverUrlInput = el('serverUrl');
+  const serverTokenInput = el('serverToken');
+  const videoUrlInput = el('videoUrl');
+  const downloadBtn = el('downloadBtn');
+  const resultBox = el('result');
+  const msgBox = el('msgBox');
+  const fileList = el('fileList');
+  const settingsToggle = el('settingsToggle');
+  const settingsBody = el('settingsBody');
+
+  // restore saved settings
+  serverUrlInput.value = localStorage.getItem('vd_serverUrl') || '';
+  serverTokenInput.value = localStorage.getItem('vd_serverToken') || '';
+
+  // open settings automatically if server url isn't set yet
+  if (!serverUrlInput.value) {
+    settingsBody.classList.add('open');
+    settingsToggle.classList.add('open');
+  }
+
+  settingsToggle.addEventListener('click', () => {
+    settingsBody.classList.toggle('open');
+    settingsToggle.classList.toggle('open');
+  });
+
+  const ERROR_MESSAGES = {
+    'error.api.auth.jwt.missing': '이 서버는 인증 토큰(Bearer)이 필요합니다. 위 설정에서 토큰을 입력하세요.',
+    'error.api.auth.jwt.invalid': '입력한 인증 토큰이 유효하지 않습니다.',
+    'error.api.auth.key.missing': '이 서버는 API 키가 필요합니다.',
+    'error.api.link.invalid': '올바른 영상 링크가 아닙니다. URL을 다시 확인하세요.',
+    'error.api.link.unsupported': '이 서버는 해당 사이트를 지원하지 않습니다.',
+    'error.api.service.unsupported': '이 서비스(사이트)는 지원되지 않습니다.',
+    'error.api.content.video.unavailable': '영상을 찾을 수 없거나 비공개 상태입니다.',
+    'error.api.fetch.fail': '원본 서버에서 영상을 가져오지 못했습니다. 잠시 후 다시 시도하세요.',
+  };
+
+  function friendlyError(code, raw) {
+    return ERROR_MESSAGES[code] || `오류가 발생했습니다${code ? ` (${code})` : ''}. ${raw ? raw : ''}`.trim();
+  }
+
+  function showMsg(type, html) {
+    resultBox.classList.add('show');
+    msgBox.className = 'msg ' + (type || '');
+    msgBox.innerHTML = html;
+  }
+
+  function clearFiles() {
+    fileList.innerHTML = '';
+  }
+
+  function addFileRow(name, url) {
+    const row = document.createElement('div');
+    row.className = 'file-row';
+    row.innerHTML =
+      '<span class="name">' + (name || '다운로드') + '</span>' +
+      '<a href="' + url + '" target="_blank" rel="noopener">받기</a>';
+    fileList.appendChild(row);
+  }
+
+  async function handleDownload() {
+    const serverUrl = serverUrlInput.value.trim().replace(/\/+$/, '');
+    const token = serverTokenInput.value.trim();
+    const videoUrl = videoUrlInput.value.trim();
+
+    localStorage.setItem('vd_serverUrl', serverUrl);
+    localStorage.setItem('vd_serverToken', token);
+
+    clearFiles();
+
+    if (!serverUrl) {
+      settingsBody.classList.add('open');
+      settingsToggle.classList.add('open');
+      showMsg('error', 'API 서버 주소를 먼저 입력해주세요.');
+      return;
+    }
+    if (!videoUrl) {
+      showMsg('error', '다운로드할 링크를 입력해주세요.');
+      return;
+    }
+
+    downloadBtn.disabled = true;
+    downloadBtn.textContent = '요청 중...';
+    showMsg('', '<span class="spinner"></span>영상 정보를 가져오는 중...');
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+
+    try {
+      const res = await fetch(serverUrl + '/', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ url: videoUrl }),
+      });
+
+      let data;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error('서버 응답을 해석할 수 없습니다 (JSON 아님).');
+      }
+
+      if (!res.ok || data.status === 'error') {
+        const code = data && data.error && data.error.code;
+        showMsg('error', friendlyError(code, data && data.error && JSON.stringify(data.error.context || {})));
+        return;
+      }
+
+      if (data.status === 'tunnel' || data.status === 'redirect') {
+        showMsg('success', '다운로드 준비 완료!');
+        addFileRow(data.filename, data.url);
+      } else if (data.status === 'local-processing') {
+        showMsg('success', '다운로드 준비 완료! (여러 파일을 합쳐야 할 수 있습니다)');
+        const tunnels = data.tunnel || [];
+        tunnels.forEach((u, i) => addFileRow((data.output && data.output.filename) || `파일 ${i + 1}`, u));
+      } else if (data.status === 'picker') {
+        showMsg('success', '여러 항목이 있습니다. 원하는 것을 선택하세요.');
+        (data.picker || []).forEach((item, i) => addFileRow(`${item.type || '항목'} ${i + 1}`, item.url));
+        if (data.audio) addFileRow(data.audioFilename || '오디오', data.audio);
+      } else {
+        showMsg('error', '알 수 없는 응답 형식입니다: ' + data.status);
+      }
+    } catch (err) {
+      showMsg('error', '요청 실패: ' + err.message + ' (서버 주소, CORS 설정을 확인하세요)');
+    } finally {
+      downloadBtn.disabled = false;
+      downloadBtn.textContent = '다운로드';
+    }
+  }
+
+  downloadBtn.addEventListener('click', handleDownload);
+  videoUrlInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') handleDownload();
+  });
+})();
+</script>
+</body>
+</html>
